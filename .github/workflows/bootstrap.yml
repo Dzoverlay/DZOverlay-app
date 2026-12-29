@@ -1,25 +1,47 @@
 name: Build DZOverlay Studio from ZIP
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   windows:
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 24
-      - shell: pwsh
-        run: Expand-Archive -LiteralPath DZOverlay-Studio-Ready.zip -DestinationPath studio-build
-      - working-directory: studio-build
+
+      - name: Extract Studio project
+        shell: pwsh
+        run: |
+          $archive = 'DZOverlay-Studio-Editor.zip'
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+            throw "Upload $archive to the repository root before running this workflow."
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath studio-build -Force
+
+      - name: Install dependencies
+        working-directory: studio-build
         run: npm ci
-      - working-directory: studio-build
-        run: node --check main.cjs && node --check web/studio.js && node --check web/output.js
-      - working-directory: studio-build
+
+      - name: Check JavaScript syntax
+        working-directory: studio-build
+        run: node --check main.cjs && node --check web/studio.js && node --check web/output.js && node --check web/scene-layout.js
+
+      - name: Build Windows installer
+        working-directory: studio-build
         run: npm run dist -- --publish never
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
         with:
           name: DZOverlay-Studio-Windows-x64
           path: studio-build/dist/*.exe
